@@ -1,0 +1,58 @@
+services:
+  weblate:
+    image: weblate/weblate:latest
+    restart: unless-stopped
+    depends_on:
+      - database
+      - cache
+    ports:
+      - "172.18.0.1:8081:8080"
+    volumes:
+      - ./data/weblate:/app/data
+    environment:
+      WEBLATE_SECURE_PROXY_SSL_HEADER: HTTP_X_FORWARDED_PROTO,https
+      WEBLATE_SITE_TITLE: ${WEBLATE_SITE_TITLE:-git.lgbt Translate}
+      WEBLATE_SITE_DOMAIN: ${WEBLATE_SITE_DOMAIN}
+      WEBLATE_ENABLE_HTTPS: "1"
+      WEBLATE_IP_PROXY_HEADER: HTTP_X_FORWARDED_FOR
+      WEBLATE_ADMIN_NAME: ${WEBLATE_ADMIN_NAME}
+      WEBLATE_ADMIN_EMAIL: ${WEBLATE_ADMIN_EMAIL}
+      WEBLATE_ADMIN_PASSWORD: ${WEBLATE_ADMIN_PASSWORD}
+      WEBLATE_REGISTRATION_OPEN: ${WEBLATE_REGISTRATION_OPEN:-1}
+      WEBLATE_SERVER_EMAIL: ${WEBLATE_SERVER_EMAIL}
+      WEBLATE_DEFAULT_FROM_EMAIL: ${WEBLATE_DEFAULT_FROM_EMAIL}
+      WEBLATE_EMAIL_HOST: ${WEBLATE_EMAIL_HOST}
+      WEBLATE_EMAIL_PORT: ${WEBLATE_EMAIL_PORT}
+      WEBLATE_EMAIL_USE_SSL: ${WEBLATE_EMAIL_USE_SSL:-1}
+      WEBLATE_EMAIL_HOST_USER: ${WEBLATE_EMAIL_HOST_USER}
+      WEBLATE_EMAIL_HOST_PASSWORD: ${WEBLATE_EMAIL_HOST_PASSWORD}
+      POSTGRES_HOST: database
+      POSTGRES_DATABASE: ${POSTGRES_DB:-weblate}
+      POSTGRES_USER: ${POSTGRES_USER:-weblate}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      REDIS_HOST: cache
+
+      WEBLATE_SOCIAL_AUTH_GITEA_KEY: ${GITLGBT_OAUTH_KEY}
+      WEBLATE_SOCIAL_AUTH_GITEA_SECRET: ${GITLGBT_OAUTH_SECRET}
+      WEBLATE_SOCIAL_AUTH_GITEA_API_URL: https://git.lgbt
+      WEBLATE_NO_EMAIL_AUTH: "1"
+      WEBLATE_GITEA_HOST: git.lgbt
+      WEBLATE_GITEA_USERNAME: ${GITLGBT_BOT_USERNAME}
+      WEBLATE_GITEA_TOKEN: ${GITLGBT_BOT_TOKEN}
+
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-weblate}
+      POSTGRES_USER: ${POSTGRES_USER:-weblate}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+  cache:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    command: ["valkey-server", "--save", "60", "1"]
+    volumes:
+      - ./data/cache:/data
