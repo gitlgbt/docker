@@ -81,10 +81,49 @@ services:
       - storage_1:/home/rootless/.local/share/docker
   runner-1:
     <<: *runner
-    container_name: gitlgbt_runn     - ./config.yml:/config.yml:ro
+    container_name: gitlgbt_runner_1
+    depends_on:
+      dind-1:
+        condition: service_healthy
+    networks: [net1]
+    environment:
+      HOME: /data
+      RUNNER_NAME: gitlgbt_runner_1
+      DOCKER_HOST: unix:///run/user/1000/docker.sock
+      FORGEJO_INSTANCE_URL: ${FORGEJO_INSTANCE_URL}
+      FORGEJO_RUNNER_TOKEN: ${FORGEJO_RUNNER_TOKEN}
+    volumes:
+      - data_1:/data
+      - ./config.yml:/config.yml:ro
+      - sock_1:/run/user/1000
+
+  #  runner 2
+  dind-2:
+    <<: *dind
+    container_name: gitlgbt_dind_2
+    networks: [net2]
+    volumes:
+      - sock_2:/run/user/1000
+      - storage_2:/home/rootless/.local/share/docker
+  runner-2:
+    <<: *runner
+    container_name: gitlgbt_runner_2
+    depends_on:
+      dind-2:
+        condition: service_healthy
+    networks: [net2]
+    environment:
+      HOME: /data
+      RUNNER_NAME: gitlgbt_runner_2
+      DOCKER_HOST: unix:///run/user/1000/docker.sock
+      FORGEJO_INSTANCE_URL: ${FORGEJO_INSTANCE_URL}
+      FORGEJO_RUNNER_TOKEN: ${FORGEJO_RUNNER_TOKEN}
+    volumes:
+      - data_2:/data
+      - ./config.yml:/config.yml:ro
       - sock_2:/run/user/1000
 
-  # runner 3
+  #  runner 3
   dind-3:
     <<: *dind
     container_name: gitlgbt_dind_3
@@ -110,7 +149,7 @@ services:
       - ./config.yml:/config.yml:ro
       - sock_3:/run/user/1000
 
-  #  runner 4 
+  #  runner 4
   dind-4:
     <<: *dind
     container_name: gitlgbt_dind_4
@@ -161,6 +200,31 @@ services:
       - data_5:/data
       - ./config.yml:/config.yml:ro
       - sock_5:/run/user/1000
+
+  #  daily clean
+  prune:
+    image: docker:cli
+    user: "1000:1000"
+    restart: unless-stopped
+    depends_on:
+      init-perms:
+        condition: service_completed_successfully
+    entrypoint:
+      - sh
+      - -c
+      - |
+        while true; do
+          for i in 1 2 3 4 5; do
+            docker -H unix:///socks/$$i/docker.sock system prune -af --filter until=24h
+          done
+          sleep 86400
+        done
+    volumes:
+      - sock_1:/socks/1
+      - sock_2:/socks/2
+      - sock_3:/socks/3
+      - sock_4:/socks/4
+      - sock_5:/socks/5
 
 networks:
   net1: { ipam: { config: [{ subnet: 172.31.1.0/24 }] } }
